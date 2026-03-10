@@ -116,15 +116,17 @@ All interaction happens through chat. Just describe what you want:
 - *"Rotate it 90 degrees"* — adjusts the model orientation
 - *"Show me options for a vase"* — searches and shows alternatives
 
-## Components
+## How it's built
 
-This repo bundles three open-source projects as submodules:
+Clarvis AI is a distribution that combines three open-source projects into a single, ready-to-run stack:
 
-| Submodule | Purpose |
-|-----------|---------|
-| [claw3d](https://github.com/makermate/claw3d) | Python CLI — AI generation, slicing, printer control |
-| [claw3d-skill](https://github.com/makermate/claw3d-skill) | AI agent instructions — how the agent understands and routes requests |
-| [curaengine-slicer-api](https://github.com/makermate/curaengine-slicer-api) | CuraEngine REST API — 3D model slicing service |
+| Component | Repo | What it does |
+|-----------|------|--------------|
+| **claw3d** | [makermate/claw3d](https://github.com/makermate/claw3d) | Python CLI that powers the whole workflow — AI model generation (FAL.ai), Thingiverse search, slicing, preview rendering, and printer control (Moonraker/PrusaLink) |
+| **claw3d-skill** | [makermate/claw3d-skill](https://github.com/makermate/claw3d-skill) | Modular AI agent instructions that teach the OpenClaw agent how to understand user intent, route requests, and orchestrate the 3D printing workflow |
+| **curaengine-slicer-api** | [makermate/curaengine-slicer-api](https://github.com/makermate/curaengine-slicer-api) | FastAPI service wrapping CuraEngine 5.6.0 — handles slicing, mesh conversion (GLB/STL/USDZ), and printer profile management |
+
+This repo (`clarvis-ai`) adds the Docker Compose orchestration, the interactive setup script, and the Dockerfile that layers everything on top of [OpenClaw](https://github.com/openclaw/openclaw). Each component can also be used independently.
 
 ## Useful commands
 
@@ -149,7 +151,7 @@ docker compose --profile cli run cli
 
 ## Contributing
 
-Contributions welcome! Each submodule has its own repo — open issues and PRs there for component-specific work. Use this repo for integration, setup, and distribution issues.
+Contributions welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. Each component has its own repo — open PRs there for component-specific work, or here for setup/integration issues.
 
 ## License
 

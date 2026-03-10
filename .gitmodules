@@ -1,0 +1,9 @@
+[submodule "claw3d"]
+	path = claw3d
+	url = https://github.com/makermate/claw3d.git
+[submodule "claw3d-skill"]
+	path = claw3d-skill
+	url = https://github.com/makermate/claw3d-skill.git
+[submodule "curaengine-slicer-api"]
+	path = curaengine-slicer-api
+	url = https://github.com/makermate/curaengine-slicer-api.git

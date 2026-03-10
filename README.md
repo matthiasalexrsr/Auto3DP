@@ -1,0 +1,156 @@
+<p align="center">
+  <img src="assets/clarvis_logo.png" alt="Clarvis AI" width="300">
+  <br>
+  <strong>3D Printing Made Easy</strong>
+</p>
+
+---
+
+Open-source 3D printing assistant powered by AI. Talk to it from Telegram, Discord, or WhatsApp — send a sketch, photo, or describe what you want, and it will create or find a 3D model, slice it, and send it to your printer.
+
+Clarvis AI is inspired by [OpenClaw](https://github.com/openclaw/openclaw) and Jarvis — hence the name *Cla-rvis*.
+
+> For a ready-to-use, anything-to-3D-print workflow without the setup, check out [clarv.is](https://clarv.is).
+
+## What it does
+
+- **Sketch/image/text → 3D model** — AI-powered generation via FAL.ai (FLUX + Tripo3D)
+- **Search existing models** — Finds what you need on Thingiverse
+- **Slice to G-code** — CuraEngine with configurable profiles
+- **Print** — Sends G-code to your printer via Moonraker (Klipper) or PrusaLink (Prusa)
+- **All from chat** — Works through Telegram, Discord, or WhatsApp
+
+## Quick start
+
+### Prerequisites
+
+- [Docker Desktop](https://docs.docker.com/get-docker/) (or Docker Engine + Compose V2)
+- A Google API key ([free](https://aistudio.google.com/apikey)) for the AI agent brain
+- A Telegram bot token (from [@BotFather](https://t.me/BotFather)) or Discord bot token
+
+### Install
+
+```bash
+git clone --recursive https://github.com/makermate/clarvis-ai.git
+cd clarvis-ai
+./setup.sh
+```
+
+The setup script will:
+1. Ask which capabilities you want (AI creation, model search, slice & print)
+2. Prompt for your API keys
+3. Build the skill with your selected modules
+4. Build and start all Docker containers
+
+That's it. Open Telegram and message your bot.
+
+### Manual setup
+
+If you prefer to configure things yourself:
+
+```bash
+cp env.example .env
+# Edit .env with your API keys
+
+docker compose up -d
+```
+
+## Architecture
+
+```
+You (Telegram/Discord/WhatsApp)
+        │
+        ▼
+   ┌─────────┐
+   │ Gateway  │  OpenClaw + claw3d CLI + AI skill instructions
+   └────┬─────┘
+        │
+        ▼
+   ┌─────────┐
+   │ Slicer   │  CuraEngine REST API (3D model → G-code)
+   └────┬─────┘
+        │
+        ▼
+   3D Printer (on your WiFi network)
+```
+
+**Services:**
+- `gateway` — OpenClaw agent with claw3d CLI and skill instructions
+- `slicer` — CuraEngine 5.6.0 HTTP API for slicing models to G-code
+
+## Configuration
+
+### API keys
+
+| Key | Required | Purpose | Get it at |
+|-----|----------|---------|-----------|
+| `GOOGLE_API_KEY` | Yes | Agent brain (Gemini 2.5 Flash) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| `TELEGRAM_BOT_TOKEN` | Pick one | Telegram channel | [@BotFather](https://t.me/BotFather) |
+| `DISCORD_BOT_TOKEN` | Pick one | Discord channel | [discord.com/developers](https://discord.com/developers) |
+| `FAL_API_KEY` | For AI creation | Image/text → 3D model | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
+| `THINGIVERSE_ACCESS_TOKEN` | For search | Find existing models | [thingiverse.com/apps/create](https://www.thingiverse.com/apps/create) |
+
+### Printer setup
+
+Once Clarvis is running, tell it about your printer from chat:
+
+> "I have a Creality K2 SE at 192.168.1.100"
+
+Or configure via CLI:
+
+```bash
+docker compose exec gateway claw3d printer add \
+  --name "My Printer" \
+  --backend moonraker \
+  --host 192.168.1.100 \
+  --port 7125
+```
+
+### Commands
+
+All interaction happens through chat. Just describe what you want:
+
+- *"Make me a phone stand"* — searches Thingiverse or creates via AI
+- *Send a photo of a sketch* — converts it to a 3D model
+- *"Print it at 60% strength"* — slices and sends to printer
+- *"Rotate it 90 degrees"* — adjusts the model orientation
+- *"Show me options for a vase"* — searches and shows alternatives
+
+## Components
+
+This repo bundles three open-source projects as submodules:
+
+| Submodule | Purpose |
+|-----------|---------|
+| [claw3d](https://github.com/makermate/claw3d) | Python CLI — AI generation, slicing, printer control |
+| [claw3d-skill](https://github.com/makermate/claw3d-skill) | AI agent instructions — how the agent understands and routes requests |
+| [curaengine-slicer-api](https://github.com/makermate/curaengine-slicer-api) | CuraEngine REST API — 3D model slicing service |
+
+## Useful commands
+
+```bash
+# View logs
+docker compose logs -f gateway
+
+# Stop everything
+docker compose down
+
+# Rebuild after pulling updates
+git pull --recurse-submodules
+docker compose build
+docker compose up -d
+
+# Run claw3d CLI directly
+docker compose exec gateway claw3d doctor
+
+# Access the interactive CLI
+docker compose --profile cli run cli
+```
+
+## Contributing
+
+Contributions welcome! Each submodule has its own repo — open issues and PRs there for component-specific work. Use this repo for integration, setup, and distribution issues.
+
+## License
+
+MIT

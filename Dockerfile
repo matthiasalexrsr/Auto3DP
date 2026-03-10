@@ -6,7 +6,7 @@
 # Build:
 #   docker build -t clarvis:latest .
 #
-ARG OPENCLAW_IMAGE=ghcr.io/openclawai/openclaw:main
+ARG OPENCLAW_IMAGE=ghcr.io/openclaw/openclaw:main
 
 FROM ${OPENCLAW_IMAGE}
 

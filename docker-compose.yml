@@ -41,8 +41,9 @@ services:
       - ${OPENCLAW_CONFIG_DIR:-~/.clarvis}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR:-~/.clarvis/workspace}:/home/node/.openclaw/workspace
     environment:
-      # Agent model
+      # Agent model (OpenClaw resolves GEMINI_API_KEY for google provider)
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_API_KEY: ${GOOGLE_API_KEY:-}
       # Messaging channels
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}

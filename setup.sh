@@ -130,11 +130,30 @@ fi
 
 if [[ "$start_choice" =~ ^[Yy] ]]; then
   docker compose up -d
+
+  # Read gateway token from config for the Control UI URL
+  GW_TOKEN=""
+  if command -v python3 >/dev/null 2>&1 && [[ -f "$CONFIG_DIR/openclaw.json" ]]; then
+    GW_TOKEN=$(python3 -c "
+import json, sys
+try:
+    with open('$CONFIG_DIR/openclaw.json') as f:
+        print(json.load(f).get('gateway',{}).get('auth',{}).get('token',''))
+except: pass
+" 2>/dev/null)
+  fi
+
   echo ""
   echo "╭──────────────────────────────────────────────────────────╮"
   echo "│  Clarvis AI is running!                                  │"
   echo "│                                                          │"
+  if [[ -n "$GW_TOKEN" ]]; then
+  echo "│  Control UI:                                             │"
+  echo "│  http://127.0.0.1:18789/?token=$GW_TOKEN"
+  else
   echo "│  Control UI:  http://127.0.0.1:18789                     │"
+  fi
+  echo "│                                                          │"
   echo "│  Logs:        docker compose logs -f gateway             │"
   echo "│  Stop:        docker compose down                        │"
   echo "╰──────────────────────────────────────────────────────────╯"

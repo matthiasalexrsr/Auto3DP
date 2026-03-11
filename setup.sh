@@ -6,7 +6,7 @@
 #
 # This script will:
 #   1. Ask which capabilities you want (AI creation, search, slice/print)
-#   2. Ask for your claw3d API keys (FAL, Thingiverse)
+#   2. Ask for your API keys (Google, FAL, Thingiverse)
 #   3. Build the skill instructions based on your choices
 #   4. Build Docker images
 #   5. Run OpenClaw's own setup wizard (gateway, channels, auth)
@@ -107,7 +107,7 @@ SUMMARY=""
 [[ "$WANT_PRINTING" == "true" ]] && SUMMARY="${SUMMARY:+$SUMMARY, }slice & print"
 step "Selected: $SUMMARY"
 
-# ── 2. API keys ─────────────────────────────────────────────────────
+# ── 2. API keys ────────────────────────────────────────────────────
 section "API Keys"
 
 if is_interactive; then
@@ -140,52 +140,11 @@ if is_interactive; then
   fi
 fi
 
-# ── 3. Messaging channel ──────────────────────────────────────────
-section "Messaging Channel"
-
-if is_interactive; then
-  echo "How will you talk to Clarvis?"
-  echo ""
-  echo "  1) Telegram — recommended (easy setup via @BotFather)"
-  echo "  2) Discord"
-  echo "  3) Both"
-  echo "  4) I'll configure channels later (via OpenClaw setup)"
-  echo ""
-  printf "  Choice [1]: "
-  read -r ch_choice
-  ch_choice="${ch_choice:-1}"
-
-  case "$ch_choice" in
-    1)
-      echo ""
-      echo "  Create a bot via @BotFather on Telegram, then paste the token."
-      printf "  Telegram Bot Token (or Enter to skip): "
-      read -r TELEGRAM_BOT_TOKEN
-      ;;
-    2)
-      echo ""
-      printf "  Discord Bot Token (or Enter to skip): "
-      read -r DISCORD_BOT_TOKEN
-      ;;
-    3)
-      echo ""
-      printf "  Telegram Bot Token (or Enter to skip): "
-      read -r TELEGRAM_BOT_TOKEN
-      echo ""
-      printf "  Discord Bot Token (or Enter to skip): "
-      read -r DISCORD_BOT_TOKEN
-      ;;
-    *)
-      dim "You can configure channels during the OpenClaw setup step."
-      ;;
-  esac
-fi
-
-# ── 4. Write .env ─────────────────────────────────────────────────
+# ── 3. Write .env ─────────────────────────────────────────────────
 section "Writing .env"
 
 # Trim whitespace from all tokens
-for var in GOOGLE_API_KEY FAL_API_KEY THINGIVERSE_ACCESS_TOKEN TELEGRAM_BOT_TOKEN DISCORD_BOT_TOKEN; do
+for var in GOOGLE_API_KEY FAL_API_KEY THINGIVERSE_ACCESS_TOKEN; do
   val="${!var:-}"
   val="${val#"${val%%[![:space:]]*}"}"
   val="${val%"${val##*[![:space:]]}"}"
@@ -197,12 +156,10 @@ upsert_env "OPENCLAW_GATEWAY_BIND" "lan"
 [[ -n "${GOOGLE_API_KEY:-}" ]]              && upsert_env "GOOGLE_API_KEY" "$GOOGLE_API_KEY"
 [[ -n "${FAL_API_KEY:-}" ]]                 && upsert_env "FAL_API_KEY" "$FAL_API_KEY"
 [[ -n "${THINGIVERSE_ACCESS_TOKEN:-}" ]]    && upsert_env "THINGIVERSE_ACCESS_TOKEN" "$THINGIVERSE_ACCESS_TOKEN"
-[[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]          && upsert_env "TELEGRAM_BOT_TOKEN" "$TELEGRAM_BOT_TOKEN"
-[[ -n "${DISCORD_BOT_TOKEN:-}" ]]           && upsert_env "DISCORD_BOT_TOKEN" "$DISCORD_BOT_TOKEN"
 
 step ".env written"
 
-# ── 5. Build skill ────────────────────────────────────────────────
+# ── 4. Build skill ────────────────────────────────────────────────
 section "Building skill"
 
 mkdir -p "$CONFIG_DIR/workspace/skills"
@@ -227,7 +184,7 @@ rm -rf "$CONFIG_DIR/workspace/skills/claw3d"
 cp -r "$CLAW3D_SKILL_DIR" "$CONFIG_DIR/workspace/skills/claw3d"
 step "Skill installed to $CONFIG_DIR/workspace/skills/claw3d"
 
-# ── 6. Build Docker images ────────────────────────────────────────
+# ── 5. Build Docker images ────────────────────────────────────────
 section "Building Docker images"
 
 step "Building clarvis:latest (OpenClaw + claw3d CLI)..."
@@ -241,39 +198,37 @@ if [[ "$WANT_PRINTING" == "true" ]]; then
     "$SCRIPT_DIR/curaengine-slicer-api"
 fi
 
-# ── 7. OpenClaw setup (gateway, channels, auth) ──────────────────
+# ── 6. OpenClaw setup (gateway, channels, auth) ──────────────────
 section "OpenClaw Setup"
 
-echo "Running OpenClaw's own setup inside the container..."
-echo "This configures the gateway, messaging channels, and authentication."
+echo "Now running OpenClaw's setup wizard inside the container."
+echo "This will configure your gateway, messaging channels"
+echo "(Telegram, Discord, etc.), and authentication."
 echo ""
 
-# Helper to run openclaw commands inside the gateway container
-oc_run() {
-  docker compose run --rm \
-    -e GOOGLE_API_KEY="${GOOGLE_API_KEY:-}" \
-    -e TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" \
-    -e DISCORD_BOT_TOKEN="${DISCORD_BOT_TOKEN:-}" \
-    gateway \
-    node dist/index.js "$@"
-}
+# Pass claw3d env vars so they're available inside the container
+OC_ENV_ARGS=()
+[[ -n "${GOOGLE_API_KEY:-}" ]]           && OC_ENV_ARGS+=(-e "GOOGLE_API_KEY=${GOOGLE_API_KEY}")
+[[ -n "${FAL_API_KEY:-}" ]]              && OC_ENV_ARGS+=(-e "FAL_API_KEY=${FAL_API_KEY}")
+[[ -n "${THINGIVERSE_ACCESS_TOKEN:-}" ]] && OC_ENV_ARGS+=(-e "THINGIVERSE_ACCESS_TOKEN=${THINGIVERSE_ACCESS_TOKEN}")
 
 if is_interactive; then
-  # Interactive: run OpenClaw's full config wizard (handles everything)
-  docker compose run --rm -it \
-    -e GOOGLE_API_KEY="${GOOGLE_API_KEY:-}" \
-    -e TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" \
-    -e DISCORD_BOT_TOKEN="${DISCORD_BOT_TOKEN:-}" \
+  # Interactive: run OpenClaw's full config wizard
+  docker compose run --rm -it "${OC_ENV_ARGS[@]}" \
     gateway \
     node dist/index.js config
 else
-  # Non-interactive: set essentials via config set, let doctor --fix handle the rest
-  oc_run config set gateway.mode local 2>&1 | tail -1
-  oc_run config set gateway.controlUi.allowedOrigins '["http://localhost:18789","http://127.0.0.1:18789"]' 2>&1 | tail -1
-  oc_run doctor --fix 2>&1 | grep -E "^(Updated|◇)" | head -5
+  # Non-interactive: set essentials, let doctor --fix handle the rest
+  docker compose run --rm "${OC_ENV_ARGS[@]}" gateway \
+    node dist/index.js config set gateway.mode local 2>&1 | tail -1
+  docker compose run --rm "${OC_ENV_ARGS[@]}" gateway \
+    node dist/index.js config set gateway.controlUi.allowedOrigins \
+    '["http://localhost:18789","http://127.0.0.1:18789"]' 2>&1 | tail -1
+  docker compose run --rm "${OC_ENV_ARGS[@]}" gateway \
+    node dist/index.js doctor --fix 2>&1 | grep -E "^(Updated|◇)" | head -5
 fi
 
-# ── 8. Add claw3d-specific config on top ─────────────────────────
+# ── 7. Add claw3d-specific config on top ─────────────────────────
 section "Configuring claw3d"
 
 OPENCLAW_CONFIG="$CONFIG_DIR/openclaw.json"
@@ -289,7 +244,7 @@ try:
 except (FileNotFoundError, json.JSONDecodeError):
     cfg = {}
 
-# Agent model: Gemini 2.5 Flash (override — this is what Clarvis uses)
+# Agent model: Gemini 2.5 Flash
 agents = cfg.setdefault("agents", {})
 defaults = agents.setdefault("defaults", {})
 model = defaults.setdefault("model", {})
@@ -309,13 +264,11 @@ extra_dirs = load.setdefault("extraDirs", [])
 if "/home/node/.openclaw/workspace/skills" not in extra_dirs:
     extra_dirs.append("/home/node/.openclaw/workspace/skills")
 
-# Media limits for Telegram (50MB video, 20MB image)
+# Media limits (50MB video, 20MB image)
 tools = cfg.setdefault("tools", {})
 media = tools.setdefault("media", {})
-video = media.setdefault("video", {})
-video["maxBytes"] = 52428800
-image = media.setdefault("image", {})
-image["maxBytes"] = 20971520
+media.setdefault("video", {})["maxBytes"] = 52428800
+media.setdefault("image", {})["maxBytes"] = 20971520
 
 with open(config_path, "w") as f:
     json.dump(cfg, f, indent=2)
@@ -326,7 +279,7 @@ else
   dim "Skipped — openclaw.json will be configured on first start"
 fi
 
-# ── 9. Start services ─────────────────────────────────────────────
+# ── 8. Start services ─────────────────────────────────────────────
 section "Starting services"
 
 printf "  Start Clarvis now? [Y/n]: "
@@ -347,14 +300,6 @@ if [[ "$start_choice" =~ ^[Yy] ]]; then
   echo "│  Logs:        docker compose logs -f gateway             │"
   echo "│  Stop:        docker compose down                        │"
   echo "╰──────────────────────────────────────────────────────────╯"
-  echo ""
-  if [[ -n "${TELEGRAM_BOT_TOKEN:-}" ]]; then
-    step "Open Telegram and message your bot to start!"
-  elif [[ -n "${DISCORD_BOT_TOKEN:-}" ]]; then
-    step "Mention your bot on Discord to start!"
-  else
-    step "Message your bot on your configured channel to start!"
-  fi
 else
   echo ""
   echo "  To start later:"

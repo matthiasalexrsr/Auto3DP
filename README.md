@@ -140,6 +140,7 @@ Clarvis AI is a distribution that combines three open-source projects into a sin
 
 | Component | Repo | What it does |
 |-----------|------|--------------|
+| **OpenClaw** | [openclaw/openclaw](https://github.com/openclaw/openclaw) | AI agent platform — gateway, messaging channels (Telegram, Discord, WhatsApp), authentication, and skill execution engine |
 | **claw3d** | [makermate/claw3d](https://github.com/makermate/claw3d) | Python CLI that powers the whole workflow — AI model generation (FAL.ai), Thingiverse search, slicing, preview rendering, and printer control (Moonraker/PrusaLink) |
 | **claw3d-skill** | [makermate/claw3d-skill](https://github.com/makermate/claw3d-skill) | Modular AI agent instructions that teach the OpenClaw agent how to understand user intent, route requests, and orchestrate the 3D printing workflow |
 | **curaengine-slicer-api** | [makermate/curaengine-slicer-api](https://github.com/makermate/curaengine-slicer-api) | FastAPI service wrapping CuraEngine 5.6.0 — handles slicing, mesh conversion (GLB/STL/USDZ), and printer profile management |

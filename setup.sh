@@ -23,6 +23,20 @@ step()    { echo "  $1"; }
 dim()     { echo "  $1"; }
 is_interactive() { [[ -t 0 ]]; }
 
+upsert_env() {
+  local key="$1" val="$2"
+  [[ -z "$key" ]] && return
+  [[ ! -f "$ENV_FILE" ]] && touch "$ENV_FILE"
+  if grep -q "^${key}=" "$ENV_FILE" 2>/dev/null; then
+    grep -v "^${key}=" "$ENV_FILE" > "${ENV_FILE}.tmp" || true
+    mv "${ENV_FILE}.tmp" "$ENV_FILE"
+  fi
+  printf '%s=%s\n' "$key" "$val" >> "$ENV_FILE"
+}
+
+ENV_FILE="$SCRIPT_DIR/.env"
+CONFIG_DIR="${OPENCLAW_CONFIG_DIR:-$HOME/.clarvis}"
+
 # ── Pre-flight checks ──────────────────────────────────────────────
 if ! command -v docker >/dev/null 2>&1; then
   echo "Error: Docker is required. Install it from https://docs.docker.com/get-docker/" >&2
@@ -91,32 +105,101 @@ else
 fi
 
 # ── 3. claw3d onboarding (capabilities, providers, API keys) ─────
-section "claw3d Setup"
+# Runs the interactive Node.js setup inside the Docker container,
+# using @clack/prompts for the same UI style as the OpenClaw wizard.
+# Outputs JSON to a temp file, which we read below.
 
-echo "Now configuring 3D printing capabilities."
-echo ""
+CLAW3D_JSON="/tmp/claw3d-setup-$$.json"
+trap 'rm -f "$CLAW3D_JSON"' EXIT
 
-# The claw3d setup script handles:
-#   - Capabilities (AI creation, search, slice/print)
-#   - AI provider (FAL / Replicate / Local)
-#   - Slicer (Local CuraEngine / Cloud)
-#   - Printer backend (Moonraker / PrusaLink)
-#   - Directory provider (Thingiverse / Printables)
-#   - Agent model (Gemini 2.5 Flash)
-#   - API keys for each selected provider
-#   - Skill building + installation
-#   - openclaw.json config (model, skills, media limits)
-#
-# We source it adapted for the clarvis-ai context (different paths,
-# image names, and env file location).
+if is_interactive; then
+  docker compose run --rm -it \
+    -v "$SCRIPT_DIR/scripts/setup-claw3d.cjs:/app/setup-claw3d.cjs:ro" \
+    -v "$(dirname "$CLAW3D_JSON"):$(dirname "$CLAW3D_JSON")" \
+    gateway \
+    node /app/setup-claw3d.cjs "$CLAW3D_JSON"
+else
+  echo "  Non-interactive mode — skipping claw3d wizard."
+  echo "  Run later: docker compose run --rm -it gateway node /tmp/setup-claw3d.cjs /tmp/out.json"
+  # Write defaults
+  cat > "$CLAW3D_JSON" <<'DEFAULTS'
+{
+  "capabilities": ["ai-forger", "directory", "printing"],
+  "aiProvider": "fal",
+  "slicerMode": "local",
+  "printerBackend": "moonraker",
+  "directoryProvider": "thingiverse",
+  "keys": {}
+}
+DEFAULTS
+fi
 
-ENV_FILE="$SCRIPT_DIR/.env"
-CONFIG_DIR="${OPENCLAW_CONFIG_DIR:-$HOME/.clarvis}"
+# ── Apply claw3d configuration from JSON ──────────────────────────
+section "Applying configuration"
 
-# Source claw3d's interactive onboarding (capabilities → providers → keys)
-# We inline the relevant sections here since the original script assumes
-# a different directory layout (standalone openclaw-base).
-source "$SCRIPT_DIR/claw3d/scripts/setup-clarvis.sh"
+# Read JSON values using Python (available on macOS + most Linux)
+read_json() {
+  python3 -c "import json,sys; d=json.load(open('$CLAW3D_JSON')); print(d$1)" 2>/dev/null || echo ""
+}
+read_json_key() {
+  python3 -c "import json,sys; d=json.load(open('$CLAW3D_JSON')); print(d.get('keys',{}).get('$1',''))" 2>/dev/null || echo ""
+}
+
+AI_PROVIDER=$(read_json "['aiProvider']")
+DIRECTORY_PROVIDER=$(read_json "['directoryProvider']")
+CLAW3D_MODULES=$(python3 -c "
+import json
+d=json.load(open('$CLAW3D_JSON'))
+caps=d.get('capabilities',[])
+mods=[]
+if 'ai-forger' in caps: mods.append('ai-forger')
+if 'directory' in caps: mods.append('directory')
+if 'printing' in caps: mods.extend(['slicing','printing'])
+print(','.join(mods))
+" 2>/dev/null || echo "ai-forger,directory,slicing,printing")
+
+GOOGLE_API_KEY=$(read_json_key "GOOGLE_API_KEY")
+FAL_API_KEY=$(read_json_key "FAL_API_KEY")
+REPLICATE_API_TOKEN=$(read_json_key "REPLICATE_API_TOKEN")
+THINGIVERSE_ACCESS_TOKEN=$(read_json_key "THINGIVERSE_ACCESS_TOKEN")
+
+# Write .env
+upsert_env "OPENCLAW_IMAGE" "clarvis:latest"
+upsert_env "OPENCLAW_GATEWAY_BIND" "lan"
+upsert_env "CLAW3D_PROVIDER" "$AI_PROVIDER"
+upsert_env "CLAW3D_DIRECTORY_PROVIDERS" "$DIRECTORY_PROVIDER"
+[[ -n "$GOOGLE_API_KEY" ]]           && upsert_env "GOOGLE_API_KEY" "$GOOGLE_API_KEY"
+[[ -n "$FAL_API_KEY" ]]              && upsert_env "FAL_API_KEY" "$FAL_API_KEY"
+[[ -n "$REPLICATE_API_TOKEN" ]]      && upsert_env "REPLICATE_API_TOKEN" "$REPLICATE_API_TOKEN"
+[[ -n "$THINGIVERSE_ACCESS_TOKEN" ]] && upsert_env "THINGIVERSE_ACCESS_TOKEN" "$THINGIVERSE_ACCESS_TOKEN"
+
+[[ -n "$GOOGLE_API_KEY" ]]           && step "GOOGLE_API_KEY set" || dim "GOOGLE_API_KEY not set — add to .env later (required)"
+[[ -n "$FAL_API_KEY" ]]              && step "FAL_API_KEY set"
+[[ -n "$REPLICATE_API_TOKEN" ]]      && step "REPLICATE_API_TOKEN set"
+[[ -n "$THINGIVERSE_ACCESS_TOKEN" ]] && step "THINGIVERSE_ACCESS_TOKEN set"
+
+# ── Build skill ──────────────────────────────────────────────────
+section "Building skill"
+
+mkdir -p "$CONFIG_DIR/workspace/skills"
+
+CLAW3D_SKILL_DIR="$SCRIPT_DIR/claw3d-skill"
+if [[ -f "$CLAW3D_SKILL_DIR/scripts/build-skill.sh" ]]; then
+  export CLAW3D_MODULES
+  (cd "$CLAW3D_SKILL_DIR" && ./scripts/build-skill.sh)
+  dim "Modules: $CLAW3D_MODULES"
+else
+  echo "  Warning: build-skill.sh not found — using pre-built SKILL.md" >&2
+fi
+
+rm -rf "$CONFIG_DIR/workspace/skills/claw3d"
+cp -r "$CLAW3D_SKILL_DIR" "$CONFIG_DIR/workspace/skills/claw3d"
+step "Skill installed to $CONFIG_DIR/workspace/skills/claw3d"
+
+# ── Configure openclaw.json ──────────────────────────────────────
+section "Configuring agent model"
+
+source "$SCRIPT_DIR/claw3d/scripts/setup-clarvis-config.sh"
 
 # ── 4. Network access ──────────────────────────────────────────
 section "Network access"

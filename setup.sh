@@ -6,9 +6,12 @@
 #
 # This script will:
 #   1. Ask which capabilities you want (AI creation, search, slice/print)
-#   2. Ask for the API keys you need
+#   2. Ask for your claw3d API keys (FAL, Thingiverse)
 #   3. Build the skill instructions based on your choices
-#   4. Build and start all Docker containers
+#   4. Build Docker images
+#   5. Run OpenClaw's own setup wizard (gateway, channels, auth)
+#   6. Add claw3d-specific config on top
+#   7. Start all services
 #
 set -euo pipefail
 
@@ -54,6 +57,7 @@ for sub in claw3d claw3d-skill curaengine-slicer-api; do
 done
 
 ENV_FILE="$SCRIPT_DIR/.env"
+CONFIG_DIR="${OPENCLAW_CONFIG_DIR:-$HOME/.clarvis}"
 
 echo ""
 echo "╭──────────────────────────────────────────────────────────╮"
@@ -103,48 +107,7 @@ SUMMARY=""
 [[ "$WANT_PRINTING" == "true" ]] && SUMMARY="${SUMMARY:+$SUMMARY, }slice & print"
 step "Selected: $SUMMARY"
 
-# ── 2. Messaging channel ──────────────────────────────────────────
-section "Messaging Channel"
-
-if is_interactive; then
-  echo "How will you talk to Clarvis?"
-  echo ""
-  echo "  1) Telegram — recommended (easy setup via @BotFather)"
-  echo "  2) Discord"
-  echo "  3) Both"
-  echo "  4) I'll configure channels later"
-  echo ""
-  printf "  Choice [1]: "
-  read -r ch_choice
-  ch_choice="${ch_choice:-1}"
-
-  case "$ch_choice" in
-    1)
-      echo ""
-      echo "  Create a bot via @BotFather on Telegram, then paste the token."
-      printf "  Telegram Bot Token (or Enter to skip): "
-      read -r TELEGRAM_BOT_TOKEN
-      ;;
-    2)
-      echo ""
-      printf "  Discord Bot Token (or Enter to skip): "
-      read -r DISCORD_BOT_TOKEN
-      ;;
-    3)
-      echo ""
-      printf "  Telegram Bot Token (or Enter to skip): "
-      read -r TELEGRAM_BOT_TOKEN
-      echo ""
-      printf "  Discord Bot Token (or Enter to skip): "
-      read -r DISCORD_BOT_TOKEN
-      ;;
-    *)
-      dim "You can add channel tokens to .env later."
-      ;;
-  esac
-fi
-
-# ── 3. API keys ───────────────────────────────────────────────────
+# ── 2. API keys ─────────────────────────────────────────────────────
 section "API Keys"
 
 if is_interactive; then
@@ -177,6 +140,47 @@ if is_interactive; then
   fi
 fi
 
+# ── 3. Messaging channel ──────────────────────────────────────────
+section "Messaging Channel"
+
+if is_interactive; then
+  echo "How will you talk to Clarvis?"
+  echo ""
+  echo "  1) Telegram — recommended (easy setup via @BotFather)"
+  echo "  2) Discord"
+  echo "  3) Both"
+  echo "  4) I'll configure channels later (via OpenClaw setup)"
+  echo ""
+  printf "  Choice [1]: "
+  read -r ch_choice
+  ch_choice="${ch_choice:-1}"
+
+  case "$ch_choice" in
+    1)
+      echo ""
+      echo "  Create a bot via @BotFather on Telegram, then paste the token."
+      printf "  Telegram Bot Token (or Enter to skip): "
+      read -r TELEGRAM_BOT_TOKEN
+      ;;
+    2)
+      echo ""
+      printf "  Discord Bot Token (or Enter to skip): "
+      read -r DISCORD_BOT_TOKEN
+      ;;
+    3)
+      echo ""
+      printf "  Telegram Bot Token (or Enter to skip): "
+      read -r TELEGRAM_BOT_TOKEN
+      echo ""
+      printf "  Discord Bot Token (or Enter to skip): "
+      read -r DISCORD_BOT_TOKEN
+      ;;
+    *)
+      dim "You can configure channels during the OpenClaw setup step."
+      ;;
+  esac
+fi
+
 # ── 4. Write .env ─────────────────────────────────────────────────
 section "Writing .env"
 
@@ -198,145 +202,10 @@ upsert_env "OPENCLAW_GATEWAY_BIND" "lan"
 
 step ".env written"
 
-# ── 5. Configure openclaw.json ────────────────────────────────────
-section "Configuring agent"
-
-CONFIG_DIR="${OPENCLAW_CONFIG_DIR:-$HOME/.clarvis}"
-mkdir -p "$CONFIG_DIR/workspace/skills"
-
-OPENCLAW_CONFIG="$CONFIG_DIR/openclaw.json"
-
-if command -v python3 >/dev/null 2>&1; then
-  python3 - "$OPENCLAW_CONFIG" \
-    "${TELEGRAM_BOT_TOKEN:-}" \
-    "${DISCORD_BOT_TOKEN:-}" \
-    <<'PYEOF'
-import json, sys, secrets
-
-config_path = sys.argv[1]
-telegram_token = sys.argv[2] if len(sys.argv) > 2 else ""
-discord_token = sys.argv[3] if len(sys.argv) > 3 else ""
-
-try:
-    with open(config_path) as f:
-        cfg = json.load(f)
-except (FileNotFoundError, json.JSONDecodeError):
-    cfg = {}
-
-# ── Agent model: Gemini 2.5 Flash ──
-agents = cfg.setdefault("agents", {})
-defaults = agents.setdefault("defaults", {})
-model = defaults.setdefault("model", {})
-model["primary"] = "google/gemini-2.5-flash"
-models = defaults.setdefault("models", {})
-models.setdefault("google/gemini-2.5-flash", {})
-defaults["workspace"] = "/home/node/.openclaw/workspace"
-defaults.setdefault("compaction", {"mode": "safeguard"})
-defaults.setdefault("maxConcurrent", 4)
-defaults.setdefault("subagents", {"maxConcurrent": 8})
-
-# ── Auth profile ──
-auth = cfg.setdefault("auth", {})
-profiles = auth.setdefault("profiles", {})
-profiles.setdefault("google:default", {"provider": "google", "mode": "api_key"})
-
-# ── Gateway ──
-gw = cfg.setdefault("gateway", {})
-gw["mode"] = "local"
-gw.setdefault("port", 18789)
-gw.setdefault("bind", "lan")
-gw.setdefault("controlUi", {
-    "allowInsecureAuth": True,
-    "dangerouslyDisableDeviceAuth": True,
-})
-if "auth" not in gw or "token" not in gw.get("auth", {}):
-    gw["auth"] = {
-        "mode": "token",
-        "token": secrets.token_hex(32),
-    }
-gw.setdefault("tailscale", {"mode": "off", "resetOnExit": False})
-gw.setdefault("nodes", {
-    "denyCommands": [
-        "camera.snap", "camera.clip", "screen.record",
-        "calendar.add", "contacts.add", "reminders.add",
-    ]
-})
-
-# ── Channels ──
-channels = cfg.setdefault("channels", {})
-if telegram_token:
-    channels["telegram"] = {
-        "enabled": True,
-        "botToken": telegram_token,
-        "dmPolicy": "pairing",
-        "groupPolicy": "allowlist",
-        "streamMode": "partial",
-        "mediaMaxMb": 50,
-    }
-if discord_token:
-    channels["discord"] = {
-        "enabled": True,
-        "botToken": discord_token,
-    }
-
-# ── Plugins (enable channel plugins) ──
-plugins = cfg.setdefault("plugins", {})
-entries = plugins.setdefault("entries", {})
-if telegram_token:
-    entries["telegram"] = {"enabled": True}
-if discord_token:
-    entries["discord"] = {"enabled": True}
-
-# ── Skills dir ──
-skills = cfg.setdefault("skills", {})
-load = skills.setdefault("load", {})
-extra_dirs = load.setdefault("extraDirs", [])
-if "/home/node/.openclaw/workspace/skills" not in extra_dirs:
-    extra_dirs.append("/home/node/.openclaw/workspace/skills")
-
-# ── Hooks ──
-hooks = cfg.setdefault("hooks", {})
-internal = hooks.setdefault("internal", {"enabled": True})
-internal["enabled"] = True
-hook_entries = internal.setdefault("entries", {})
-hook_entries.setdefault("boot-md", {"enabled": True})
-hook_entries.setdefault("command-logger", {"enabled": True})
-hook_entries.setdefault("session-memory", {"enabled": True})
-
-# ── Commands ──
-commands = cfg.setdefault("commands", {})
-commands.setdefault("native", "auto")
-commands.setdefault("nativeSkills", "auto")
-
-# ── Messages ──
-messages = cfg.setdefault("messages", {})
-messages.setdefault("ackReactionScope", "group-mentions")
-
-# ── Media limits ──
-tools = cfg.setdefault("tools", {})
-media = tools.setdefault("media", {})
-video = media.setdefault("video", {})
-video["maxBytes"] = 52428800
-image = media.setdefault("image", {})
-image["maxBytes"] = 20971520
-
-with open(config_path, "w") as f:
-    json.dump(cfg, f, indent=2)
-
-configured = []
-if telegram_token:
-    configured.append("Telegram")
-if discord_token:
-    configured.append("Discord")
-ch_str = f" + {', '.join(configured)}" if configured else ""
-print(f"  Agent configured: Gemini 2.5 Flash{ch_str}")
-PYEOF
-else
-  dim "python3 not found — will configure on first run inside container"
-fi
-
-# ── 6. Build skill ────────────────────────────────────────────────
+# ── 5. Build skill ────────────────────────────────────────────────
 section "Building skill"
+
+mkdir -p "$CONFIG_DIR/workspace/skills"
 
 CLAW3D_SKILL_DIR="$SCRIPT_DIR/claw3d-skill"
 if [[ -f "$CLAW3D_SKILL_DIR/scripts/build-skill.sh" ]]; then
@@ -358,7 +227,7 @@ rm -rf "$CONFIG_DIR/workspace/skills/claw3d"
 cp -r "$CLAW3D_SKILL_DIR" "$CONFIG_DIR/workspace/skills/claw3d"
 step "Skill installed to $CONFIG_DIR/workspace/skills/claw3d"
 
-# ── 7. Build & start ──────────────────────────────────────────────
+# ── 6. Build Docker images ────────────────────────────────────────
 section "Building Docker images"
 
 step "Building clarvis:latest (OpenClaw + claw3d CLI)..."
@@ -372,6 +241,92 @@ if [[ "$WANT_PRINTING" == "true" ]]; then
     "$SCRIPT_DIR/curaengine-slicer-api"
 fi
 
+# ── 7. OpenClaw setup (gateway, channels, auth) ──────────────────
+section "OpenClaw Setup"
+
+echo "Running OpenClaw's own setup inside the container..."
+echo "This configures the gateway, messaging channels, and authentication."
+echo ""
+
+# Helper to run openclaw commands inside the gateway container
+oc_run() {
+  docker compose run --rm \
+    -e GOOGLE_API_KEY="${GOOGLE_API_KEY:-}" \
+    -e TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" \
+    -e DISCORD_BOT_TOKEN="${DISCORD_BOT_TOKEN:-}" \
+    gateway \
+    node dist/index.js "$@"
+}
+
+if is_interactive; then
+  # Interactive: run OpenClaw's full config wizard (handles everything)
+  docker compose run --rm -it \
+    -e GOOGLE_API_KEY="${GOOGLE_API_KEY:-}" \
+    -e TELEGRAM_BOT_TOKEN="${TELEGRAM_BOT_TOKEN:-}" \
+    -e DISCORD_BOT_TOKEN="${DISCORD_BOT_TOKEN:-}" \
+    gateway \
+    node dist/index.js config
+else
+  # Non-interactive: set essentials via config set, let doctor --fix handle the rest
+  oc_run config set gateway.mode local 2>&1 | tail -1
+  oc_run config set gateway.controlUi.allowedOrigins '["http://localhost:18789","http://127.0.0.1:18789"]' 2>&1 | tail -1
+  oc_run doctor --fix 2>&1 | grep -E "^(Updated|◇)" | head -5
+fi
+
+# ── 8. Add claw3d-specific config on top ─────────────────────────
+section "Configuring claw3d"
+
+OPENCLAW_CONFIG="$CONFIG_DIR/openclaw.json"
+
+if command -v python3 >/dev/null 2>&1 && [[ -f "$OPENCLAW_CONFIG" ]]; then
+  python3 - "$OPENCLAW_CONFIG" <<'PYEOF'
+import json, sys
+
+config_path = sys.argv[1]
+try:
+    with open(config_path) as f:
+        cfg = json.load(f)
+except (FileNotFoundError, json.JSONDecodeError):
+    cfg = {}
+
+# Agent model: Gemini 2.5 Flash (override — this is what Clarvis uses)
+agents = cfg.setdefault("agents", {})
+defaults = agents.setdefault("defaults", {})
+model = defaults.setdefault("model", {})
+model["primary"] = "google/gemini-2.5-flash"
+models = defaults.setdefault("models", {})
+models.setdefault("google/gemini-2.5-flash", {})
+
+# Auth profile for Google
+auth = cfg.setdefault("auth", {})
+profiles = auth.setdefault("profiles", {})
+profiles.setdefault("google:default", {"provider": "google", "mode": "api_key"})
+
+# Skills dir (ensure claw3d skill is loaded)
+skills = cfg.setdefault("skills", {})
+load = skills.setdefault("load", {})
+extra_dirs = load.setdefault("extraDirs", [])
+if "/home/node/.openclaw/workspace/skills" not in extra_dirs:
+    extra_dirs.append("/home/node/.openclaw/workspace/skills")
+
+# Media limits for Telegram (50MB video, 20MB image)
+tools = cfg.setdefault("tools", {})
+media = tools.setdefault("media", {})
+video = media.setdefault("video", {})
+video["maxBytes"] = 52428800
+image = media.setdefault("image", {})
+image["maxBytes"] = 20971520
+
+with open(config_path, "w") as f:
+    json.dump(cfg, f, indent=2)
+
+print("  Claw3D config applied (model, skills, media limits)")
+PYEOF
+else
+  dim "Skipped — openclaw.json will be configured on first start"
+fi
+
+# ── 9. Start services ─────────────────────────────────────────────
 section "Starting services"
 
 printf "  Start Clarvis now? [Y/n]: "
@@ -398,7 +353,7 @@ if [[ "$start_choice" =~ ^[Yy] ]]; then
   elif [[ -n "${DISCORD_BOT_TOKEN:-}" ]]; then
     step "Mention your bot on Discord to start!"
   else
-    step "Add a channel token to .env and restart: docker compose up -d"
+    step "Message your bot on your configured channel to start!"
   fi
 else
   echo ""

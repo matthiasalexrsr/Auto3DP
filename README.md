@@ -37,10 +37,10 @@ cd clarvis-ai
 ```
 
 The setup script will:
-1. Ask which capabilities you want (AI creation, model search, slice & print)
-2. Prompt for your API keys
-3. Build the skill with your selected modules
-4. Build and start all Docker containers
+1. Build Docker images (OpenClaw + claw3d CLI, CuraEngine slicer)
+2. Run OpenClaw's setup wizard (gateway, messaging channels, auth)
+3. Run claw3d setup (capabilities, providers, API keys, skill modules)
+4. Start all services
 
 That's it. Open Telegram and message your bot.
 
@@ -115,6 +115,24 @@ All interaction happens through chat. Just describe what you want:
 - *"Print it at 60% strength"* — slices and sends to printer
 - *"Rotate it 90 degrees"* — adjusts the model orientation
 - *"Show me options for a vase"* — searches and shows alternatives
+
+## Built on
+
+<p align="center">
+  <a href="https://github.com/openclaw/openclaw">
+    <img src="assets/openclaw-logo.png" alt="OpenClaw" height="60">
+  </a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/makermate/claw3d">
+    <img src="assets/claw3d-logo.png" alt="claw3d" height="60">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/openclaw/openclaw">OpenClaw</a> — AI agent platform with Telegram, Discord & WhatsApp
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://github.com/makermate/claw3d">claw3d</a> — 3D printing CLI & skills
+</p>
 
 ## How it's built
 

@@ -56,6 +56,8 @@ services:
       # 3D model search
       CLAW3D_DIRECTORY_PROVIDERS: ${CLAW3D_DIRECTORY_PROVIDERS:-thingiverse}
       THINGIVERSE_ACCESS_TOKEN: ${THINGIVERSE_ACCESS_TOKEN:-}
+      # Exec: wait up to 2 min before backgrounding (convert/preview finish in-band)
+      PI_BASH_YIELD_MS: "120000"
       # Slicing & printing
       CLAW3D_SLICER_URL: ${CLAW3D_SLICER_URL:-http://slicer:8000}
       CLAW3D_PRINTER: ${CLAW3D_PRINTER:-}

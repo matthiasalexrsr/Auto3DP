@@ -118,7 +118,32 @@ CONFIG_DIR="${OPENCLAW_CONFIG_DIR:-$HOME/.clarvis}"
 # a different directory layout (standalone openclaw-base).
 source "$SCRIPT_DIR/claw3d/scripts/setup-clarvis.sh"
 
-# ── 4. Start services ────────────────────────────────────────────
+# ── 4. Network access ──────────────────────────────────────────
+section "Network access"
+
+if is_interactive; then
+  echo "Who should be able to open the Control UI (web dashboard)?"
+  echo ""
+  echo "  1) This computer only (localhost) — recommended, most secure"
+  echo "  2) Any device on my local network (LAN) — e.g. phone, other PC"
+  echo ""
+  printf "  Choice [1]: "
+  read -r net_choice
+  net_choice="${net_choice:-1}"
+else
+  net_choice="1"
+fi
+
+if [[ "$net_choice" == "2" ]]; then
+  upsert_env "OPENCLAW_GATEWAY_PORT" "18789"
+  step "Control UI: accessible from LAN (port 18789 on all interfaces)"
+  step "Note: make sure your router's firewall blocks port 18789 from the internet."
+else
+  upsert_env "OPENCLAW_GATEWAY_PORT" "127.0.0.1:18789"
+  step "Control UI: localhost only (127.0.0.1:18789)"
+fi
+
+# ── 5. Start services ────────────────────────────────────────────
 section "Starting services"
 
 start_choice="Y"

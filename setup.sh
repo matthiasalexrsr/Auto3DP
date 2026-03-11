@@ -21,6 +21,7 @@ cd "$SCRIPT_DIR"
 section() { echo ""; echo "▸ $1"; echo ""; }
 step()    { echo "  $1"; }
 dim()     { echo "  $1"; }
+is_interactive() { [[ -t 0 ]]; }
 
 # ── Pre-flight checks ──────────────────────────────────────────────
 if ! command -v docker >/dev/null 2>&1; then
@@ -50,10 +51,11 @@ echo "╰───────────────────────�
 section "Building Docker images"
 
 step "Building clarvis:latest (OpenClaw + claw3d CLI)..."
-docker build -t clarvis:latest "$SCRIPT_DIR"
+docker build --progress=plain -t clarvis:latest "$SCRIPT_DIR"
 
 step "Building clarvis:slicer (CuraEngine API)..."
-docker build --platform linux/amd64 \
+step "(This may take a while on first run — CuraEngine builds under emulation)"
+docker build --progress=plain --platform linux/amd64 \
   -f "$SCRIPT_DIR/curaengine-slicer-api/Dockerfile" \
   -t clarvis:slicer \
   "$SCRIPT_DIR/curaengine-slicer-api"
@@ -66,9 +68,14 @@ echo "This configures your gateway, messaging channels"
 echo "(Telegram, Discord, etc.), and authentication."
 echo ""
 
-docker compose run --rm -it \
-  gateway \
-  node dist/index.js config
+if is_interactive; then
+  docker compose run --rm -it \
+    gateway \
+    node dist/index.js config
+else
+  echo "  Non-interactive mode — skipping OpenClaw wizard."
+  echo "  Run later: docker compose run --rm -it gateway node dist/index.js config"
+fi
 
 # ── 3. claw3d onboarding (capabilities, providers, API keys) ─────
 section "claw3d Setup"
@@ -101,9 +108,12 @@ source "$SCRIPT_DIR/claw3d/scripts/setup-clarvis.sh"
 # ── 4. Start services ────────────────────────────────────────────
 section "Starting services"
 
-printf "  Start Clarvis now? [Y/n]: "
-read -r start_choice
-start_choice="${start_choice:-Y}"
+start_choice="Y"
+if is_interactive; then
+  printf "  Start Clarvis now? [Y/n]: "
+  read -r start_choice
+  start_choice="${start_choice:-Y}"
+fi
 
 if [[ "$start_choice" =~ ^[Yy] ]]; then
   docker compose up -d

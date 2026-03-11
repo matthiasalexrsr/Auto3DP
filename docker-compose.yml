@@ -36,7 +36,9 @@ services:
     init: true
     restart: unless-stopped
     ports:
-      - "${OPENCLAW_GATEWAY_PORT:-18789}:18789"
+      # Bind to localhost only — not reachable from the network/internet.
+      # Telegram/Discord use outbound long-polling, no inbound port needed.
+      - "127.0.0.1:${OPENCLAW_GATEWAY_PORT:-18789}:18789"
     volumes:
       - ${OPENCLAW_CONFIG_DIR:-~/.clarvis}:/home/node/.openclaw
       - ${OPENCLAW_WORKSPACE_DIR:-~/.clarvis/workspace}:/home/node/.openclaw/workspace

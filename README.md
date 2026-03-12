@@ -14,24 +14,13 @@ Open-source 3D printing assistant powered by AI. Talk to it from Telegram, Disco
 
 ## Demo
 
-<table>
-<tr>
-<td align="center"><strong>AI Replication — photo → 3D → slice → print</strong></td>
-<td align="center"><strong>3D Search — find → preview → slice → print</strong></td>
-</tr>
-<tr>
-<td>
+### AI Replication — photo → 3D model → slice → print
 
 https://github.com/makermate/clarvis-ai/raw/main/assets/demos/demo_clamp.mp4
 
-</td>
-<td>
+### 3D Search — find → preview → slice → print
 
 https://github.com/makermate/clarvis-ai/raw/main/assets/demos/demo_bike_bottle.mp4
-
-</td>
-</tr>
-</table>
 
 <table>
 <tr>

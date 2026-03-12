@@ -12,9 +12,28 @@ Open-source 3D printing assistant powered by AI. Talk to it from Telegram, Disco
 
 > For a ready-to-use, anything-to-3D-print workflow without the setup, check out [clarv.is](https://clarv.is).
 
+## Demo
+
+<!-- To add demo videos: open a GitHub issue, drag the .mov files in, copy the user-attachments URLs, and replace the comments below -->
+<!-- VIDEO: assets/demos/demo_clamp.mov — AI replication: photo → 3D model → slice → print -->
+<!-- VIDEO: assets/demos/demo_bike_bottle.mov — 3D search: find → preview → slice → print -->
+
+<table>
+<tr>
+<td align="center"><strong>Sketch / Image → 3D</strong></td>
+<td align="center"><strong>Modify 3D Models</strong></td>
+<td align="center"><strong>Multiply, Slice & Print</strong></td>
+</tr>
+<tr>
+<td><img src="assets/demos/sketch_to_3d.gif" alt="Sketch to 3D" width="280"></td>
+<td><img src="assets/demos/modify_3d.gif" alt="Modify 3D" width="280"></td>
+<td><img src="assets/demos/multiply_slice_print.gif" alt="Multiply, Slice & Print" width="280"></td>
+</tr>
+</table>
+
 ## What it does
 
-- **Video/image/text → 3D model** — AI-powered 3D generation and 3D editing pipeline 
+- **Video/image/text → 3D model** — AI-powered 3D generation and 3D editing pipeline
 - **Search existing models** — Finds matching 3D models on 3D Libraries
 - **Slice to G-code** — CuraEngine with configurable profiles
 - **Print** — Sends G-code to your printer via Moonraker (Klipper) or PrusaLink (Prusa)
@@ -103,6 +122,12 @@ docker compose exec gateway claw3d printer add \
   --host 192.168.1.100 \
   --port 7125
 ```
+
+<details>
+<summary><strong>Creating a printer profile for slicing</strong></summary>
+<br>
+<img src="assets/demos/create_printer_profile.gif" alt="Create printer profile" width="600">
+</details>
 
 ### Commands
 

@@ -1,24 +1,24 @@
 <p align="center">
   <img src="assets/clarvis_logo.png" alt="Clarvis AI" width="300">
   <br>
-  <strong>3D Printing Made Easy</strong>
+  <strong>OpenClaw X Jarvis = "Clarvis"</strong>
 </p>
 
 ---
 
-Open-source 3D printing assistant powered by AI. Talk to it from Telegram, Discord, or WhatsApp — send a sketch, photo, or describe what you want, and it will create or find a 3D model, slice it, and send it to your printer.
+3D Printing Made Easy
 
-Clarvis AI is inspired by [OpenClaw](https://github.com/openclaw/openclaw) and Jarvis — hence the name *Cla-rvis*.
+Open-source 3D printing assistant powered by AI. Talk to it from Telegram, Discord, or WhatsApp — send a sketch, photo, or describe what you want, and it will create or find a 3D model, slice it, and send it to your printer.
 
 > For a ready-to-use, anything-to-3D-print workflow without the setup, check out [clarv.is](https://clarv.is).
 
 ## What it does
 
-- **Sketch/image/text → 3D model** — AI-powered generation via FAL.ai (FLUX + Tripo3D)
-- **Search existing models** — Finds what you need on Thingiverse
+- **Video/image/text → 3D model** — AI-powered 3D generation and 3D editing pipeline 
+- **Search existing models** — Finds matching 3D models on 3D Libraries
 - **Slice to G-code** — CuraEngine with configurable profiles
 - **Print** — Sends G-code to your printer via Moonraker (Klipper) or PrusaLink (Prusa)
-- **All from chat** — Works through Telegram, Discord, or WhatsApp
+- **All from chat** — Works through any available OpenClaw channel (Telegram, Discord, WhatsApp, etc)
 
 ## Quick start
 
@@ -80,13 +80,11 @@ You (Telegram/Discord/WhatsApp)
 
 ## Configuration
 
-### API keys
+### Default API keys
 
 | Key | Required | Purpose | Get it at |
 |-----|----------|---------|-----------|
 | `GOOGLE_API_KEY` | Yes | Agent brain (Gemini 2.5 Flash) | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
-| `TELEGRAM_BOT_TOKEN` | Pick one | Telegram channel | [@BotFather](https://t.me/BotFather) |
-| `DISCORD_BOT_TOKEN` | Pick one | Discord channel | [discord.com/developers](https://discord.com/developers) |
 | `FAL_API_KEY` | For AI creation | Image/text → 3D model | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
 | `THINGIVERSE_ACCESS_TOKEN` | For search | Find existing models | [thingiverse.com/apps/create](https://www.thingiverse.com/apps/create) |
 
@@ -94,7 +92,7 @@ You (Telegram/Discord/WhatsApp)
 
 Once Clarvis is running, tell it about your printer from chat:
 
-> "I have a Creality K2 SE at 192.168.1.100"
+> "I have a Creality K2 SE at 192.168.1.100 on port 4408"
 
 Or configure via CLI:
 

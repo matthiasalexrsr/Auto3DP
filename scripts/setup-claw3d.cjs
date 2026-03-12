@@ -24,17 +24,20 @@ async function main() {
   p.intro('🖨️  claw3d — 3D printing capabilities');
 
   // ── Capabilities ───────────────────────────────────────────────
-  const capabilities = await p.multiselect({
+  const capChoice = await p.select({
     message: 'Which capabilities do you want?',
     options: [
-      { value: 'ai-forger',  label: 'AI model creation',  hint: 'Convert images/text to 3D (FAL)' },
-      { value: 'directory',   label: 'Model search',       hint: 'Search Thingiverse for 3D models' },
-      { value: 'printing',    label: 'Slice & print',      hint: 'Slice models, control printers (Moonraker)' },
+      { value: 'all',        label: 'All — Full workflow',  hint: 'AI, search, slice, print' },
+      { value: 'ai-forger',  label: 'AI model creation',    hint: 'Convert images/text to 3D (FAL)' },
+      { value: 'printing',   label: 'Slice & print',        hint: 'Slice models, control printers (Moonraker)' },
+      { value: 'directory',  label: 'Model search',         hint: 'Search Thingiverse for 3D models' },
     ],
-    initialValues: ['ai-forger', 'directory', 'printing'],
-    required: true,
   });
-  if (p.isCancel(capabilities)) bail();
+  if (p.isCancel(capChoice)) bail();
+
+  const capabilities = capChoice === 'all'
+    ? ['ai-forger', 'directory', 'printing']
+    : [capChoice];
 
   const wantAi        = capabilities.includes('ai-forger');
   const wantDirectory = capabilities.includes('directory');
@@ -162,6 +165,27 @@ async function main() {
     if (p.isCancel(thingiverseToken)) bail();
   }
 
+  // ── Network access ──────────────────────────────────────────
+  const networkAccess = await p.select({
+    message: 'Who should be able to open the Control UI (web dashboard)?',
+    options: [
+      { value: 'localhost', label: 'This computer only (localhost)', hint: 'recommended, most secure' },
+      { value: 'lan',       label: 'Any device on my local network (LAN)', hint: 'e.g. phone, other PC' },
+    ],
+  });
+  if (p.isCancel(networkAccess)) bail();
+
+  if (networkAccess === 'lan') {
+    p.log.warn('Make sure your router\'s firewall blocks port 18789 from the internet.');
+  }
+
+  // ── Start now? ─────────────────────────────────────────────
+  const startNow = await p.confirm({
+    message: 'Start Clarvis now?',
+    initialValue: true,
+  });
+  if (p.isCancel(startNow)) bail();
+
   // ── Summary ──────────────────────────────────────────────────
   const summary = [];
   if (wantAi)        summary.push(`AI=${aiProvider}`);
@@ -176,6 +200,7 @@ async function main() {
 
   p.note(
     `${summary.join(' | ')}\n` +
+    `Network: ${networkAccess === 'lan' ? 'LAN (all interfaces)' : 'localhost only'}\n` +
     `Keys configured: ${keys.length ? keys.join(', ') : 'none (add to .env later)'}`,
     'Configuration summary',
   );
@@ -187,6 +212,8 @@ async function main() {
     slicerMode,
     printerBackend,
     directoryProvider,
+    networkAccess,
+    startNow,
     keys: {
       GOOGLE_API_KEY: (googleKey || '').trim(),
       FAL_API_KEY: (falKey || '').trim(),

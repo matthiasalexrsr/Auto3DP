@@ -129,13 +129,15 @@ else
   "slicerMode": "local",
   "printerBackend": "moonraker",
   "directoryProvider": "thingiverse",
+  "networkAccess": "localhost",
+  "startNow": true,
   "keys": {}
 }
 DEFAULTS
 fi
 
 # ── Apply claw3d configuration from JSON ──────────────────────────
-section "Applying configuration"
+echo ""
 
 # Read JSON values using Python (available on macOS + most Linux)
 read_json() {
@@ -147,6 +149,8 @@ read_json_key() {
 
 AI_PROVIDER=$(read_json "['aiProvider']")
 DIRECTORY_PROVIDER=$(read_json "['directoryProvider']")
+NETWORK_ACCESS=$(read_json "['networkAccess']")
+START_NOW=$(read_json "['startNow']")
 CLAW3D_MODULES=$(python3 -c "
 import json
 d=json.load(open('$CLAW3D_JSON'))
@@ -173,70 +177,35 @@ upsert_env "CLAW3D_DIRECTORY_PROVIDERS" "$DIRECTORY_PROVIDER"
 [[ -n "$REPLICATE_API_TOKEN" ]]      && upsert_env "REPLICATE_API_TOKEN" "$REPLICATE_API_TOKEN"
 [[ -n "$THINGIVERSE_ACCESS_TOKEN" ]] && upsert_env "THINGIVERSE_ACCESS_TOKEN" "$THINGIVERSE_ACCESS_TOKEN"
 
-[[ -n "$GOOGLE_API_KEY" ]]           && step "GOOGLE_API_KEY set" || dim "GOOGLE_API_KEY not set — add to .env later (required)"
-[[ -n "$FAL_API_KEY" ]]              && step "FAL_API_KEY set"
-[[ -n "$REPLICATE_API_TOKEN" ]]      && step "REPLICATE_API_TOKEN set"
-[[ -n "$THINGIVERSE_ACCESS_TOKEN" ]] && step "THINGIVERSE_ACCESS_TOKEN set"
+# Network access
+if [[ "$NETWORK_ACCESS" == "lan" ]]; then
+  upsert_env "OPENCLAW_GATEWAY_PORT" "18789"
+else
+  upsert_env "OPENCLAW_GATEWAY_PORT" "127.0.0.1:18789"
+fi
+
+echo "  Applying configuration... done"
 
 # ── Build skill ──────────────────────────────────────────────────
-section "Building skill"
-
 mkdir -p "$CONFIG_DIR/workspace/skills"
 
 CLAW3D_SKILL_DIR="$SCRIPT_DIR/claw3d-skill"
 if [[ -f "$CLAW3D_SKILL_DIR/scripts/build-skill.sh" ]]; then
   export CLAW3D_MODULES
-  (cd "$CLAW3D_SKILL_DIR" && ./scripts/build-skill.sh)
-  dim "Modules: $CLAW3D_MODULES"
-else
-  echo "  Warning: build-skill.sh not found — using pre-built SKILL.md" >&2
+  (cd "$CLAW3D_SKILL_DIR" && ./scripts/build-skill.sh) > /dev/null 2>&1
 fi
 
 rm -rf "$CONFIG_DIR/workspace/skills/claw3d"
 cp -r "$CLAW3D_SKILL_DIR" "$CONFIG_DIR/workspace/skills/claw3d"
-step "Skill installed to $CONFIG_DIR/workspace/skills/claw3d"
+echo "  Building skill... done (modules: $CLAW3D_MODULES)"
 
 # ── Configure openclaw.json ──────────────────────────────────────
-section "Configuring agent model"
+source "$SCRIPT_DIR/claw3d/scripts/setup-clarvis-config.sh" > /dev/null 2>&1
+echo "  Configuring agent model... done"
 
-source "$SCRIPT_DIR/claw3d/scripts/setup-clarvis-config.sh"
-
-# ── 4. Network access ──────────────────────────────────────────
-section "Network access"
-
-if is_interactive; then
-  echo "Who should be able to open the Control UI (web dashboard)?"
-  echo ""
-  echo "  1) This computer only (localhost) — recommended, most secure"
-  echo "  2) Any device on my local network (LAN) — e.g. phone, other PC"
-  echo ""
-  printf "  Choice [1]: "
-  read -r net_choice
-  net_choice="${net_choice:-1}"
-else
-  net_choice="1"
-fi
-
-if [[ "$net_choice" == "2" ]]; then
-  upsert_env "OPENCLAW_GATEWAY_PORT" "18789"
-  step "Control UI: accessible from LAN (port 18789 on all interfaces)"
-  step "Note: make sure your router's firewall blocks port 18789 from the internet."
-else
-  upsert_env "OPENCLAW_GATEWAY_PORT" "127.0.0.1:18789"
-  step "Control UI: localhost only (127.0.0.1:18789)"
-fi
-
-# ── 5. Start services ────────────────────────────────────────────
-section "Starting services"
-
-start_choice="Y"
-if is_interactive; then
-  printf "  Start Clarvis now? [Y/n]: "
-  read -r start_choice
-  start_choice="${start_choice:-Y}"
-fi
-
-if [[ "$start_choice" =~ ^[Yy] ]]; then
+# ── Start services ────────────────────────────────────────────
+if [[ "$START_NOW" == "True" || "$START_NOW" == "true" ]]; then
+  echo "  Starting services..."
   docker compose up -d
 
   # Read gateway token from config for the Control UI URL
@@ -267,7 +236,6 @@ except: pass
   echo "╰──────────────────────────────────────────────────────────╯"
 else
   echo ""
-  echo "  To start later:"
-  dim "docker compose up -d"
+  echo "  To start later: docker compose up -d"
 fi
 echo ""

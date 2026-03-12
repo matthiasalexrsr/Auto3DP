@@ -14,13 +14,24 @@ Open-source 3D printing assistant powered by AI. Talk to it from Telegram, Disco
 
 ## Demo
 
-### 3D Search — find → preview → slice → print
+<table>
+<tr>
+<td align="center"><strong>3D Search — find → preview → slice → print</strong></td>
+<td align="center"><strong>AI Replication — photo → 3D model → slice → print</strong></td>
+</tr>
+<tr>
+<td>
 
 https://github.com/user-attachments/assets/f709543a-a8f4-4a94-9229-a7b1fdf6ccd2
 
-### AI Replication — photo → 3D model → slice → print
+</td>
+<td>
 
 https://github.com/user-attachments/assets/3bb74dca-9b3d-4649-9a4a-780d0cde3f1b
+
+</td>
+</tr>
+</table>
 
 <table>
 <tr>

@@ -138,11 +138,24 @@ docker compose exec gateway claw3d printer add \
   --port 7125
 ```
 
-<details>
-<summary><strong>Creating a printer profile for slicing</strong></summary>
-<br>
-<img src="assets/demos/create_printer_profile.gif" alt="Create printer profile" width="600">
-</details>
+**Creating a printer profile for slicing**
+
+<table>
+<tr>
+<td width="50%">
+
+1. In Cura → **File → Export Universal Cura Project** (`.3mf`)
+2. Send the `.3mf` file to the agent in chat
+3. Provide your printer's IP address and port
+
+The agent extracts everything from the `.3mf` automatically — build volume, nozzle size, material settings, and all print profiles.
+
+</td>
+<td width="50%">
+<img src="assets/demos/create_printer_profile.gif" alt="Create printer profile" width="360">
+</td>
+</tr>
+</table>
 
 ### Commands
 
